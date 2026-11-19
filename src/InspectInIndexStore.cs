@@ -32,7 +32,7 @@ namespace EPiCode.InspectInIndex
         public async Task<ActionResult> Get(ContentReference id)
         {
             var content = _contentLoader.Get<IContent>(id);
-            return await IndexedDocument(content);
+            return await IndexedDocument(content, id.ToString());
         }
 
         [HttpPost]
@@ -46,7 +46,7 @@ namespace EPiCode.InspectInIndex
             var content = _contentLoader.Get<IContent>(contentReference);
             await _contentIndexer.IndexAsync(content);
 
-            return await IndexedDocument(content);
+            return await IndexedDocument(content, inputModel.Reference);
         }
 
         public async Task<ActionResult> Delete(ContentReference id)
@@ -59,17 +59,18 @@ namespace EPiCode.InspectInIndex
 
         /// <summary>
         /// Fetches the raw indexed document for the content from the Find index.
-        /// Returns { found: bool, version: number, source: {...} } as JSON.
+        /// Returns { id: string, found: bool, version: number, source: {...} } as JSON.
         /// Search &amp; Navigation can take up to a minute before an index or delete is visible,
         /// so the view polls this and uses the version to tell when a reindex has been applied.
         /// </summary>
-        private async Task<ActionResult> IndexedDocument(IContent content)
+        /// <param name="storeId">The id the CMS store asked for; the store expects it back as "id".</param>
+        private async Task<ActionResult> IndexedDocument(IContent content, string storeId)
         {
             var typeName = content.GetOriginalType().FullName.Replace('.', '_');
             var indexId = content.GetIndexId();
             var languageRouting = GetLanguageRouting(content);
-            
-            var response = new JObject { ["found"] = false };
+
+            var response = new JObject { ["id"] = storeId, ["found"] = false };
 
             try
             {
