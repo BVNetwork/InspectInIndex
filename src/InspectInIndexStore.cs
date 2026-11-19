@@ -1,13 +1,14 @@
-﻿using EPiServer;
+﻿using System.Net;
+using System.Threading.Tasks;
+using EPiServer;
 using EPiServer.Core;
+using EPiServer.Find;
 using EPiServer.Find.Api;
 using EPiServer.Find.Cms;
-using EPiServer.Find.UI;
-using EPiServer.Find.UI.Helpers;
 using EPiServer.Framework;
 using EPiServer.Shell.Services.Rest;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.Extensions.Options;
+using Newtonsoft.Json.Linq;
 
 namespace EPiCode.InspectInIndex
 {
@@ -16,29 +17,26 @@ namespace EPiCode.InspectInIndex
     {
         private readonly IContentLoader _contentLoader;
         private readonly IContentIndexer _contentIndexer;
-        private readonly IPathHelper _pathHelper;
-        private readonly IOptionsMonitor<FindUIOptions> _findUiOptions;
+        private readonly IClient _client;
         private readonly LanguageRoutingFactory _languageRoutingFactory;
 
-        public InspectInIndexStore(IContentLoader contentLoader, IContentIndexer contentIndexer, IPathHelper pathHelper, IOptionsMonitor<FindUIOptions> findUiOptions, LanguageRoutingFactory languageRoutingFactory)
+        public InspectInIndexStore(IContentLoader contentLoader, IContentIndexer contentIndexer, IClient client, LanguageRoutingFactory languageRoutingFactory)
         {
             _contentLoader = contentLoader;
             _contentIndexer = contentIndexer;
-            _pathHelper = pathHelper;
-            _findUiOptions = findUiOptions;
+            _client = client;
             _languageRoutingFactory = languageRoutingFactory;
         }
 
         [HttpGet]
-        public ActionResult Get(ContentReference id)
+        public async Task<ActionResult> Get(ContentReference id)
         {
             var content = _contentLoader.Get<IContent>(id);
-            var rest = Rest(new { path = GetIndexContentPath(content) });
-            return rest;
+            return await IndexedDocument(content);
         }
 
         [HttpPost]
-        public ActionResult Post([FromBody] IndexInputModel inputModel)
+        public async Task<ActionResult> Post([FromBody] IndexInputModel inputModel)
         {
             Validator.ThrowIfNull("inputModel", inputModel);
             Validator.ThrowIfNull("reference", inputModel.Reference);
@@ -46,43 +44,58 @@ namespace EPiCode.InspectInIndex
             var contentReference = ContentReference.Parse(inputModel.Reference);
 
             var content = _contentLoader.Get<IContent>(contentReference);
-            _contentIndexer.Index(content);
+            await _contentIndexer.IndexAsync(content);
 
-            var rest = Rest(new { path = GetIndexContentPath(content) });
-            return rest;
+            return await IndexedDocument(content);
         }
 
-        public ActionResult Delete(ContentReference id)
+        public async Task<ActionResult> Delete(ContentReference id)
         {
             var content = _contentLoader.Get<IContent>(id);
-            _contentIndexer.Delete(content);
+            await _contentIndexer.DeleteAsync(content);
 
             return Json("");
         }
 
-        private string GetIndexContentPath(IContent content)
+        /// <summary>
+        /// Fetches the raw indexed document for the content from the Find index.
+        /// Returns { found: bool, version: number, source: {...} } as JSON.
+        /// Search &amp; Navigation can take up to a minute before an index or delete is visible,
+        /// so the view polls this and uses the version to tell when a reindex has been applied.
+        /// </summary>
+        private async Task<ActionResult> IndexedDocument(IContent content)
         {
-            string findProxyPath = _pathHelper.EnsureTrailingSlash(_pathHelper.GetPathInModule(_findUiOptions.CurrentValue.AdminProxyPath));
-            return findProxyPath + GetTypeAndIndexId(content) + GetLanguageRoutingParameter(content);
-        }
-
-        private string GetTypeAndIndexId(IContent content)
-        {
-            var type = content.GetOriginalType().FullName.Replace('.', '_');
+            var typeName = content.GetOriginalType().FullName.Replace('.', '_');
             var indexId = content.GetIndexId();
-            return type + '/' + indexId;
-        }
-
-        private string GetLanguageRoutingParameter(IContent content)
-        {
-            var  languageRouting = GetLanguageRouting(content);
-
-            if (languageRouting != null)
-            {
-                return $"?language_routing={languageRouting.FieldSuffix}";
-            }
+            var languageRouting = GetLanguageRouting(content);
             
-            return string.Empty;
+            var response = new JObject { ["found"] = false };
+
+            try
+            {
+                var command = _client.NewCommand(context => new GetCommand<JObject>(context, _client.DefaultIndex, typeName, indexId));
+                if (languageRouting != null)
+                {
+                    command.LanguageRouting = languageRouting;
+                }
+
+                var result = await command.ExecuteAsync();
+                if (result != null && result.Exists)
+                {
+                    response["found"] = true;
+                    response["version"] = result.Version;
+                    response["source"] = result.Source;
+                }
+            }
+            catch (ServiceException ex) when (ex.InnerException is WebException { Response: HttpWebResponse { StatusCode: HttpStatusCode.NotFound } }
+                                              || ex.Message.Contains("404"))
+            {
+                // Not in index
+            }
+
+            // The view polls this while waiting for the index to update.
+            Response.Headers["Cache-Control"] = "no-store";
+            return Content(response.ToString(), "application/json");
         }
 
         private LanguageRouting GetLanguageRouting(IContent content)

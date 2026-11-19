@@ -38,6 +38,7 @@ function (
             '</div> <pre data-dojo-attach-point="findresult">Loading...</pre></div>',
         store: null,
         indexButton: null,
+        _version: null,
         postCreate: function () {
             this.inherited(arguments);
             this.toolbar = new StandardToolbar();
@@ -57,8 +58,11 @@ function (
             });
             var that = this;
 
-            dojo.when(that.store.get(context.id), function (indexId) {
+            // refresh() bypasses the store cache, so the view always shows the current index state.
+            dojo.when(that.store.refresh(context.id), function (indexId) {
                 that._populate(indexId);
+            }, function (error) {
+                that._showError(error);
             });
             Button({
                 label: "Delete",
@@ -66,10 +70,18 @@ function (
                 class: "epi-danger",
                 iconClass: "epi-iconTrash epi-icon--inverted",
                 onClick: function () {
+                    that._setButtonsDisabled(true);
                     dojo.when(that.store.remove(that.id), function () {
-                        that.findresult.innerHTML = 'Deleted from index.';
-                        dijit.byId("iiiDeleteButton").set("disabled", true);
-                        dijit.byId("iiiIndexButton").set("label", "Index");
+                        that._waitForIndex("Deleted. Waiting for Search & Navigation to remove it",
+                            function (data) { return !(data && data.found); },
+                            function () {
+                                that.findresult.innerHTML = 'Deleted from index.';
+                                dijit.byId("iiiDeleteButton").set("disabled", true);
+                                dijit.byId("iiiIndexButton").set("disabled", false);
+                                dijit.byId("iiiIndexButton").set("label", "Index");
+                            });
+                    }, function (error) {
+                        that._showError(error);
                     });
                 }
             },
@@ -81,11 +93,25 @@ function (
                 class: "epi-primary",
                 iconClass: "epi-iconReload epi-icon--inverted",
                 onClick: function () {
-                    that.findresult.innerHTML = "Loading...";
+                    // A reindex is visible once the document's version has increased.
+                    var previousVersion = that._version;
+                    var isUpdated = function (data) {
+                        return data && data.found && (previousVersion == null || data.version > previousVersion);
+                    };
+                    that._setButtonsDisabled(true);
+                    that.findresult.innerHTML = "Indexing...";
                     dojo.when(that.store.put({
                         "reference": that.id
-                    }), function (indexId) {
-                        that._populate(indexId);
+                    }), function (data) {
+                        if (isUpdated(data)) {
+                            that._populate(data);
+                            return;
+                        }
+                        that._waitForIndex("Indexed. Waiting for Search & Navigation to update", isUpdated, function (data) {
+                            that._populate(data);
+                        });
+                    }, function (error) {
+                        that._showError(error);
                     });
                 }
             },
@@ -95,28 +121,73 @@ function (
         _populate: function (data) {
             var targetNode = this.findresult;
             var indexBtn = dijit.byId("iiiIndexButton");
-            var xhrArgs = {
-                url: data.path,
-                handleAs: "json",
-                load: function (indexData) {
-                    //// Replace tabs with spaces.
-                    targetNode.innerHTML = json.stringify(indexData._source, null, 4);
-                    dijit.byId("iiiDeleteButton").set("disabled", false);
 
-                    indexBtn.set("disabled", false);
-                    indexBtn.set("label", "Reindex");
-                },
-                error: function (error) {
-                    if (error.status == 404) {
-                        indexBtn.set("disabled", false);
-                        indexBtn.set("label", "Index");
-                        targetNode.innerHTML = "Content was not found in index.";
-                    } else {
-                        targetNode.innerHTML = "An unexpected error occurred: " + error;
-                    }
+            // The store returns the indexed document itself: { found: bool, version: number, source: {...} }
+            this._version = data && data.found ? data.version : null;
+            if (data && data.found) {
+                //// Replace tabs with spaces.
+                targetNode.innerHTML = json.stringify(data.source, null, 4);
+                dijit.byId("iiiDeleteButton").set("disabled", false);
+
+                indexBtn.set("disabled", false);
+                indexBtn.set("label", "Reindex");
+            } else {
+                indexBtn.set("disabled", false);
+                indexBtn.set("label", "Index");
+                targetNode.innerHTML = "Content was not found in index.";
+            }
+        },
+
+        // Search & Navigation can take up to a minute before an index or delete is visible.
+        // Poll the store until isDone(data) is true, then call onDone(data).
+        _waitForIndex: function (message, isDone, onDone) {
+            var that = this;
+            var id = this.id;
+            var started = Date.now();
+            var interval = 3000;
+            var timeout = 90000;
+
+            var poll = function () {
+                // Stop if the editor has moved on to other content.
+                if (that.id !== id) {
+                    return;
                 }
+                var seconds = Math.round((Date.now() - started) / 1000);
+                that.findresult.textContent = message + " (" + seconds + " s)...";
+
+                dojo.when(that.store.refresh(id), function (data) {
+                    if (that.id !== id) {
+                        return;
+                    }
+                    if (isDone(data)) {
+                        onDone(data);
+                    } else if (Date.now() - started >= timeout) {
+                        that._populate(data);
+                        var note = document.createTextNode("Search & Navigation has not updated yet. Reload the view to check again.\n\n");
+                        that.findresult.insertBefore(note, that.findresult.firstChild);
+                    } else {
+                        setTimeout(poll, interval);
+                    }
+                }, function (error) {
+                    that._showError(error);
+                });
             };
-            dojo.xhrGet(xhrArgs);
+
+            setTimeout(poll, interval);
+        },
+
+        _setButtonsDisabled: function (disabled) {
+            dijit.byId("iiiIndexButton").set("disabled", disabled);
+            dijit.byId("iiiDeleteButton").set("disabled", disabled);
+        },
+
+        _showError: function (error) {
+            // Let the user retry indexing after a failed call.
+            var indexBtn = dijit.byId("iiiIndexButton");
+            if (indexBtn) {
+                indexBtn.set("disabled", false);
+            }
+            this.findresult.textContent = "An unexpected error occurred: " + (error && error.message ? error.message : error);
         }
 
     });

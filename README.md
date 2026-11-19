@@ -5,6 +5,17 @@ When installed, you may select a new view called Inspect In Index. This will sho
 
 ![](https://raw.githubusercontent.com/BVNetwork/InspectInIndex/master/doc/img/iii.png)
 
+## Compatibility ##
+
+| InspectInIndex | Optimizely CMS | Search & Navigation (EPiServer.Find.Cms) |
+|----------------|----------------|------------------------------------------|
+| 2.1.x          | 12             | 16.8 or later, and 17.x                  |
+| 2.0.x          | 12             | 16.x                                     |
+
+Search & Navigation can take up to about a minute before an index or delete is visible. After Index, Reindex or Delete, the view waits until the change shows up.
+
+See [CHANGELOG.md](CHANGELOG.md) for release notes.
+
 ## Installation ##
 Run the following command in the NuGet Package Manager Console for your web site:
 ```
