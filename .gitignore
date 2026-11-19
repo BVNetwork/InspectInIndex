@@ -3,3 +3,5 @@ bin/
 obj/
 src/.vs/
 src/modules/
+
+src/.idea/
