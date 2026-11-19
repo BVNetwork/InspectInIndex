@@ -75,6 +75,8 @@ function (
                         that._waitForIndex("Deleted. Waiting for Search & Navigation to remove it",
                             function (data) { return !(data && data.found); },
                             function () {
+                                // A re-created document can start again at version 1.
+                                that._version = null;
                                 that.findresult.innerHTML = 'Deleted from index.';
                                 dijit.byId("iiiDeleteButton").set("disabled", true);
                                 dijit.byId("iiiIndexButton").set("disabled", false);
