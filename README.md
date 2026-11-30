@@ -12,7 +12,7 @@ When installed, you may select a new view called Inspect In Index. This will sho
 | 2.1.x          | 12             | 16.8 or later, and 17.x                  |
 | 2.0.x          | 12             | 16.x                                     |
 
-Search & Navigation can take up to about a minute before an index or delete is visible. After Index, Reindex or Delete, the view waits until the change shows up.
+After Index, Reindex or Delete, the view waits until the change shows up in Search & Navigation, which usually takes a few seconds.
 
 See [CHANGELOG.md](CHANGELOG.md) for release notes.
 

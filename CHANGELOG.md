@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.1.1
+
+- Index, Reindex and Delete now show in the view within a few seconds instead of up to about a minute. Search & Navigation caches identical document requests for about a minute, so the view kept showing the old state. Each request is now unique, so it bypasses that cache.
+
 ## 2.1.0
 
 Support for Optimizely Search & Navigation (EPiServer.Find) 17. Fixes [#17](https://github.com/BVNetwork/InspectInIndex/issues/17).

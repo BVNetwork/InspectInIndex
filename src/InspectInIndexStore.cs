@@ -1,4 +1,5 @@
-﻿using System.Net;
+﻿using System;
+using System.Net;
 using System.Threading.Tasks;
 using EPiServer;
 using EPiServer.Core;
@@ -60,8 +61,8 @@ namespace EPiCode.InspectInIndex
         /// <summary>
         /// Fetches the raw indexed document for the content from the Find index.
         /// Returns { id: string, found: bool, version: number, source: {...} } as JSON.
-        /// Search &amp; Navigation can take up to a minute before an index or delete is visible,
-        /// so the view polls this and uses the version to tell when a reindex has been applied.
+        /// An index or delete can take a few seconds to be visible, so the view polls this and
+        /// uses the version to tell when a reindex has been applied.
         /// </summary>
         /// <param name="storeId">The id the CMS store asked for; the store expects it back as "id".</param>
         private async Task<ActionResult> IndexedDocument(IContent content, string storeId)
@@ -79,6 +80,10 @@ namespace EPiCode.InspectInIndex
                 {
                     command.LanguageRouting = languageRouting;
                 }
+
+                // Search & Navigation caches identical GET requests for about a minute, so the view would
+                // show an index or delete late. A unique preference makes every request bypass that cache.
+                command.Preference = Guid.NewGuid().ToString("N");
 
                 var result = await command.ExecuteAsync();
                 if (result != null && result.Exists)
