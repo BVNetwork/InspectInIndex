@@ -3,12 +3,15 @@ A quick and easy way to inspect Optimizely content in the Optimizely Search and 
 
 When installed, you may select a new view called Inspect In Index. This will show the current content's raw form in the EPiServer Find Index, with the options to index, re-index or delete content from the index.
 
+The view shows when the document was last indexed. It hides the type metadata Search & Navigation adds to every object; check **Show all data** to see it. **Copy JSON** copies the document to the clipboard.
+
 ![](https://raw.githubusercontent.com/BVNetwork/InspectInIndex/master/doc/img/iii.png)
 
 ## Compatibility ##
 
 | InspectInIndex | Optimizely CMS | Search & Navigation (EPiServer.Find.Cms) |
 |----------------|----------------|------------------------------------------|
+| 2.2.x          | 12             | 16.8 or later, and 17.x                  |
 | 2.1.x          | 12             | 16.8 or later, and 17.x                  |
 | 2.0.x          | 12             | 16.x                                     |
 

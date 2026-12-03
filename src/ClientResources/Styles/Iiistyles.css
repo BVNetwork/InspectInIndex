@@ -2,11 +2,38 @@
     height: 100%;
 }
 
+/* Lines up with the left and right edges of the document below (pre has a 40px margin). */
 .iii-ButtonRow {
-    margin-left: auto;
-    margin-right: auto;
-    text-align: center;
-    margin-top: 10px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px 24px;
+    margin: 10px 40px 0;
+}
+
+.iii-ButtonGroup {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+}
+
+.iii-Status {
+    margin-left: 8px;
+    color: #666;
+    white-space: nowrap;
+}
+
+.iii-ShowAll {
+    margin-right: 8px;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.iii-ShowAll input {
+    vertical-align: middle;
+    margin: 0 4px 0 0;
 }
 
 .iii-findcontentView {

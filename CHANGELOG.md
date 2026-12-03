@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.2.0
+
+- The view hides the type metadata Search & Navigation stores on every object (`___types` and `$type`), so the indexed values are easier to read. Check **Show all data** to see the full document; the choice is remembered in the browser.
+- New **Copy JSON** button copies the document, as shown, to the clipboard.
+- The view shows when the document was indexed, from its `GetTimestamp` field: the time Optimizely built it and sent it to Search & Navigation. The date changes after Index or Reindex, so you can see when the change has arrived. Hover over it to see the document's version in Search & Navigation.
+- New button bar layout: Index and Delete on the left, **Show all data** and **Copy JSON** on the right, lined up with the edges of the document.
+- Indexed values that contain HTML now show as text instead of being rendered as HTML.
+
 ## 2.1.1
 
 - Index, Reindex and Delete now show in the view within a few seconds instead of up to about a minute. Search & Navigation caches identical document requests for about a minute, so the view kept showing the old state. Each request is now unique, so it bypasses that cache.
