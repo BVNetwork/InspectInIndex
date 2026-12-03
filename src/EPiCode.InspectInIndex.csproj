@@ -2,27 +2,40 @@
   <PropertyGroup>
     <OutputType>Library</OutputType>
     <SolutionDir Condition="$(SolutionDir) == '' Or $(SolutionDir) == '*Undefined*'">.\</SolutionDir>
-    <RestorePackages>true</RestorePackages>
     <IsPackable>true</IsPackable>
-    <Version>2.2.0.0</Version>
-    <PackageVersion>2.2.0</PackageVersion>
-    <PackageId>EPiCode.InspectInIndex</PackageId>
-    <Authors>Per Magne Skuseth, Haakon Peder Haugsten</Authors>
-    <Company>BV Network AS</Company>
+    <!-- The only place the version is set. Release builds override it from the tag (-p:Version=...),
+         and other CI builds add a suffix (-p:VersionSuffix=ci.N).
+         It also names the module's client resource folder (see msbuild/Main.proj). -->
+    <VersionPrefix>2.3.0</VersionPrefix>
   </PropertyGroup>
   <PropertyGroup>
     <TargetFramework>net6.0</TargetFramework>
-    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+  </PropertyGroup>
+  <PropertyGroup>
+    <PackageId>EPiCode.InspectInIndex</PackageId>
+    <Title>Inspect In Index</Title>
+    <Description>Adds an Inspect In Index view to Optimizely CMS 12 edit mode. It shows how the selected content is stored in the Optimizely Search &amp; Navigation index, and lets you index, reindex or delete it.</Description>
+    <Authors>Per Magne Skuseth, Haakon Peder Haugsten</Authors>
+    <Company>BV Network AS</Company>
+    <Product>EPiCode.InspectInIndex</Product>
+    <Copyright>Copyright (c) BV Network AS</Copyright>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageProjectUrl>https://github.com/BVNetwork/InspectInIndex</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/BVNetwork/InspectInIndex</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageReleaseNotes>https://github.com/BVNetwork/InspectInIndex/blob/master/CHANGELOG.md</PackageReleaseNotes>
+    <PackageTags>Optimizely EPiServer CMS Find Search Navigation index add-on</PackageTags>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="EPiServer.Find.Cms" Version="[16.8.0, 18)" />
-    <PackageReference Include="EPiServer.CMS.AspNetCore.Templating" Version="12.21.2" />
     <PackageReference Include="EPiServer.CMS.UI.Core" Version="[12.29.1, 13)" />
   </ItemGroup>
   <ItemGroup>
     <Content Update="module.config">
       <Pack>false</Pack>
     </Content>
+    <None Include="..\README.md" Pack="true" PackagePath="\" />
   </ItemGroup>
   <Import Project="$(SolutionDir)\msbuild\Main.proj" />
 </Project>
