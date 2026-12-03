@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.3.0 (unreleased)
+
+- The view respects the access rights on the content. Seeing the indexed document needs Read access; Index, Reindex and Delete need Publish access, the same access needed to change the index by publishing. Without it the buttons are disabled. The server checks this too.
+- Clear messages when the content is missing or the user lacks access, instead of "An unexpected error occurred".
+- README: the default roles are Administrators, CmsAdmins and WebAdmins.
+
 ## 2.2.0
 
 - The view hides the type metadata Search & Navigation stores on every object (`___types` and `$type`), so the indexed values are easier to read. Check **Show all data** to see the full document; the choice is remembered in the browser.

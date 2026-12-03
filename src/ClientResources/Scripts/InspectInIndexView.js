@@ -48,6 +48,8 @@ function (
         store: null,
         indexButton: null,
         _version: null,
+        // False when the user lacks publish access to the content, so Index and Delete stay disabled.
+        _canChange: null,
         // The indexed document as returned by the store, kept so the view can switch filtering without a reload.
         _source: null,
         // Type metadata the Find serializer adds to every object. Hidden unless "Show all data" is checked.
@@ -80,6 +82,7 @@ function (
         id: null,
         updateView: function (data, context) {
             this._setSource(null);
+            this._canChange = null;
             this.findresult.textContent = "Loading...";
             this.id = context.id;
             this.toolbar.update({
@@ -160,22 +163,32 @@ function (
             var targetNode = this.findresult;
             var indexBtn = dijit.byId("iiiIndexButton");
 
-            // The store returns the indexed document itself: { found: bool, version: number, source: {...} }
+            // The store returns the indexed document itself: { found: bool, canChange: bool, version: number, source: {...} }
             this._version = data && data.found ? data.version : null;
+            // Index and Delete need publish access to the content. Older responses have no canChange.
+            this._canChange = !(data && data.canChange === false);
             if (data && data.found) {
                 this._setSource(data.source);
                 this._setIndexedStatus(data.source, data.version);
-                dijit.byId("iiiDeleteButton").set("disabled", false);
-
-                indexBtn.set("disabled", false);
                 indexBtn.set("label", "Reindex");
             } else {
-                indexBtn.set("disabled", false);
                 indexBtn.set("label", "Index");
                 this._setSource(null);
                 this._setStatus("Not in index");
                 targetNode.textContent = "Content was not found in index.";
             }
+            this._setChangeButtons(data && data.found);
+        },
+
+        // Enables Index, and Delete when the content is in the index, if the user may change the index.
+        _setChangeButtons: function (found) {
+            var title = this._canChange ? "" : "You need publish access to this content to index or delete it.";
+            var indexBtn = dijit.byId("iiiIndexButton");
+            var deleteBtn = dijit.byId("iiiDeleteButton");
+            indexBtn.set("disabled", !this._canChange);
+            deleteBtn.set("disabled", !this._canChange || !found);
+            indexBtn.domNode.title = title;
+            deleteBtn.domNode.title = title;
         },
 
         // Clearing the source also clears the status, so it never describes a document that isn't shown.
@@ -364,12 +377,36 @@ function (
 
         _showError: function (error) {
             this._setSource(null);
+            var status = error && error.response ? error.response.status : null;
+            var message = this._getErrorMessage(error);
+            if (status === 403 || status === 404) {
+                // Not something a retry fixes. On 404 there is no content to index; on 403 the store
+                // refused the change, so the user can't change the index for this content.
+                this._canChange = false;
+                this._setChangeButtons(false);
+                this._setStatus("");
+                this.findresult.textContent = message || (status === 403 ? "You don't have access to this content." : "The content was not found.");
+                return;
+            }
             // Let the user retry indexing after a failed call.
             var indexBtn = dijit.byId("iiiIndexButton");
-            if (indexBtn) {
+            if (indexBtn && this._canChange !== false) {
                 indexBtn.set("disabled", false);
             }
-            this.findresult.textContent = "An unexpected error occurred: " + (error && error.message ? error.message : error);
+            this.findresult.textContent = "An unexpected error occurred: " + (message || (error && error.message ? error.message : error));
+        },
+
+        // The store returns { message: "..." } for errors it handles. The body can arrive parsed or as text.
+        _getErrorMessage: function (error) {
+            var data = error && error.response ? error.response.data : null;
+            if (typeof data === "string") {
+                try {
+                    data = JSON.parse(data);
+                } catch (e) {
+                    return null;
+                }
+            }
+            return data && typeof data.message === "string" ? data.message : null;
         }
 
     });
