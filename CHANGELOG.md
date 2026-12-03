@@ -1,6 +1,6 @@
 # Changelog
 
-## 2.3.0 (unreleased)
+## 2.3.0
 
 - The view respects the access rights on the content. Seeing the indexed document needs Read access; Index, Reindex and Delete need Publish access, the same access needed to change the index by publishing. Without it the buttons are disabled. The server checks this too.
 - Clear messages when the content is missing or the user lacks access, instead of "An unexpected error occurred".
