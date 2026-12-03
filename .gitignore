@@ -5,3 +5,6 @@ src/.vs/
 src/modules/
 
 src/.idea/
+
+# User-specific IDE files
+*.user
