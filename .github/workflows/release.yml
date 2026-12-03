@@ -1,0 +1,88 @@
+name: Release
+
+# Push a tag like v2.3.0 (or v2.3.0-beta.1 for a prerelease) on a commit in master.
+# The workflow builds the package and attaches it to a GitHub release.
+# Upload the package to nuget.optimizely.com from the release by hand.
+on:
+  push:
+    tags:
+      - "v*.*.*"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Build and release
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    env:
+      PROJECT: src/EPiCode.InspectInIndex.csproj
+      DOTNET_NOLOGO: true
+      DOTNET_CLI_TELEMETRY_OPTOUT: true
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Read the version from the tag
+        shell: pwsh
+        run: |
+          $version = "${{ github.ref_name }}".Substring(1)
+          if ($version -notmatch '^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$') { throw "Tag ${{ github.ref_name }} is not v<major>.<minor>.<patch>[-prerelease]." }
+          "VERSION=$version" >> $env:GITHUB_ENV
+          "BASE_VERSION=$($version.Split('-')[0])" >> $env:GITHUB_ENV
+          "PRERELEASE=$([bool]($version -like '*-*'))" >> $env:GITHUB_ENV
+
+      - name: Check that the tagged commit is in master
+        shell: pwsh
+        run: |
+          git fetch --no-tags origin master
+          git merge-base --is-ancestor $env:GITHUB_SHA origin/master
+          if ($LASTEXITCODE -ne 0) { throw "The tagged commit $env:GITHUB_SHA is not in master." }
+
+      - name: Take the release notes from CHANGELOG.md
+        shell: pwsh
+        run: |
+          $lines = Get-Content CHANGELOG.md
+          $pattern = "^## $([regex]::Escape($env:BASE_VERSION))(\s|$)"
+          $start = ($lines | Select-String -Pattern $pattern | Select-Object -First 1)
+          if (-not $start) {
+            if ($env:PRERELEASE -eq 'True') { "Prerelease $env:VERSION." | Set-Content release-notes.md; exit 0 }
+            throw "CHANGELOG.md has no section '## $env:BASE_VERSION'. Add it before tagging."
+          }
+          if ($env:PRERELEASE -ne 'True' -and $start.Line -match 'unreleased') {
+            throw "CHANGELOG.md still marks $env:BASE_VERSION as unreleased."
+          }
+          $rest = @($lines | Select-Object -Skip $start.LineNumber)
+          $next = ($rest | Select-String -Pattern '^## ' | Select-Object -First 1).LineNumber
+          $section = if ($next) { $rest | Select-Object -First ($next - 1) } else { $rest }
+          ($section -join "`n").Trim() | Set-Content release-notes.md
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Build
+        run: dotnet build ${{ env.PROJECT }} --configuration Release -p:ContinuousIntegrationBuild=true -p:Version=${{ env.VERSION }}
+
+      - name: Pack
+        run: dotnet pack ${{ env.PROJECT }} --configuration Release --no-build -p:Version=${{ env.VERSION }} --output artifacts
+
+      - name: Create the GitHub release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $flags = @()
+          if ($env:PRERELEASE -eq 'True') { $flags += '--prerelease' }
+          gh release create "${{ github.ref_name }}" (Get-ChildItem artifacts/*.nupkg).FullName --title "${{ github.ref_name }}" --notes-file release-notes.md --verify-tag @flags
+          if ($LASTEXITCODE -ne 0) { throw "gh release create failed." }
